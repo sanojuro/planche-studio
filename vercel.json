@@ -1,0 +1,19 @@
+{
+  "functions": {
+    "app/api/mcp/**/route.js": {
+      "maxDuration": 300
+    },
+    "app/api/workflow/**/route.js": {
+      "maxDuration": 300
+    },
+    "app/api/v1/**/route.js": {
+      "maxDuration": 300
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/workflow/sweep",
+      "schedule": "0 3 * * *"
+    }
+  ]
+}

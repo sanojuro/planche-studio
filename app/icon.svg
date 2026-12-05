@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e2ff62" />
+      <stop offset="1" stop-color="#b8e62e" />
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="9" fill="url(#g)" />
+  <!-- Planche contact : quatre vignettes. Les cellules sont franchement plus
+       hautes que larges — en carré, l'icône se lisait comme une grille
+       d'applications. Deux colonnes seulement : à 16 px, une grille 3x3
+       devient illisible. -->
+  <g fill="#131600">
+    <rect x="7.5" y="5.5" width="7" height="9.5" rx="1.5" />
+    <rect x="17.5" y="5.5" width="7" height="9.5" rx="1.5" />
+    <rect x="7.5" y="17" width="7" height="9.5" rx="1.5" />
+    <rect x="17.5" y="17" width="7" height="9.5" rx="1.5" />
+  </g>
+</svg>

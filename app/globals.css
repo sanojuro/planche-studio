@@ -1,0 +1,5708 @@
+/* ===========================================================================
+   Système de design — toute valeur visuelle passe par un token.
+   Avant ce regroupement : 8 fonds de panneau différents, 5 rouges, 20 rayons
+   et 11 ombres pour 3 niveaux réels. Les menus ne se ressemblaient pas d'un
+   écran à l'autre.
+   =========================================================================== */
+
+:root {
+  /* --- Surfaces : du fond de page au panneau le plus élevé --- */
+  --bg: #0f1112;
+  --surface: #131313;
+  --surface-2: #1c1c1c;
+  --surface-3: #242424;
+  --surface-4: #2b2b2b;
+  /* Panneaux flottants (menus, popovers, modales) */
+  --raised: #131315;
+  /* Menu ouvert par-dessus un panneau déjà élevé */
+  --raised-2: #1c1c20;
+
+  /* --- Bordures --- */
+  --border: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.13);
+  /* Voiles réutilisés pour les survols et fonds translucides */
+  --tint-1: rgba(255, 255, 255, 0.05);
+  --tint-2: rgba(255, 255, 255, 0.08);
+
+  /* --- Texte --- */
+  --text: #f5f5f5;
+  --text-dim: #97979e;
+  /* Ancienne valeur #5c5c63 : 2,80:1 sur --surface et 2,34:1 sur --surface-3,
+     très en dessous du seuil de 4,5:1 — alors qu'elle porte le texte d'invite
+     du composer, les états vides et les compteurs. #90909a passe partout où
+     elle sert réellement : 5,88:1 sur --surface, 4,91:1 sur --surface-3,
+     4,48:1 sur --surface-4. */
+  --text-faint: #90909a;
+
+  /* --- Accent --- */
+  --accent: #d3f948;
+  --accent-dim: rgba(211, 249, 72, 0.12);
+  --accent-glow: rgba(211, 249, 72, 0.22);
+  /* Texte posé sur un aplat d'accent */
+  --on-accent: #0a0a0a;
+
+  /* --- États --- */
+  --danger: #ff5c5c;
+  --danger-soft: #ff8f8f; /* lisible sur fond sombre */
+  --danger-dim: rgba(255, 92, 92, 0.14);
+  --success: #6ee87c;
+  --fav: #ff5c8a;
+
+  /* --- Rayons : une échelle, pas 20 valeurs au hasard --- */
+  --r-xs: 6px;
+  --r-sm: 9px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --r-pill: 999px;
+
+  /* --- Élévations : 3 niveaux --- */
+  --e-1: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --e-2: 0 20px 60px rgba(0, 0, 0, 0.75);
+  --e-3: 0 30px 90px rgba(0, 0, 0, 0.85);
+
+  /* --- Élévations des surfaces flottantes ---
+     Une ombre unique reste plate : elle noircit le dessous du panneau sans
+     dire à quelle hauteur il est. On empile donc trois portées — contact
+     serré, diffusion moyenne, ambiance large — plus un liseré interne qui
+     rallume l'arête haute, là où une vraie surface attraperait la lumière.
+     Deux paliers seulement : un menu attaché à son bouton ne flotte pas
+     aussi haut qu'un panneau qui structure l'écran. */
+  --hairline: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  --e-float-1:
+    0 1px 2px rgba(0, 0, 0, 0.42),
+    0 8px 20px rgba(0, 0, 0, 0.44),
+    0 20px 48px rgba(0, 0, 0, 0.52);
+  --e-float-2:
+    0 1px 3px rgba(0, 0, 0, 0.46),
+    0 12px 30px rgba(0, 0, 0, 0.5),
+    0 32px 76px rgba(0, 0, 0, 0.64);
+
+  /* Version translucide des fonds de panneau, pour le verre dépoli.
+     `saturate` compense le lavage des couleurs que produit le flou : sans
+     lui, une galerie colorée vue à travers un menu vire au gris. */
+  --raised-glass: var(--raised);
+  --raised-2-glass: var(--raised-2);
+  --glass-blur: none;
+
+  /* --- Durées --- */
+  --t-fast: 0.14s;
+  --t: 0.18s;
+  --t-slow: 0.32s;
+  /* Décélération franche : la moitié du trajet est parcourue dans le premier
+     quart du temps, ce qui rend l'interface réactive sans être sèche. */
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Léger dépassement, réservé aux apparitions ponctuelles (menus, popovers) */
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  /* --- Échelle typographique : 18 tailles disparates (avec des demi-pixels)
+     ramenées à 9 crans. Écart maximal avec l'ancien rendu : 0,5 px. --- */
+  --fs-3xs: 9px;
+  --fs-2xs: 10px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 14px;
+  --fs-xl: 15px;
+  --fs-3xl: 21px;
+  --fs-4xl: 24px;
+  --fs-5xl: 26px;
+
+
+  /* --- Pastilles translucides posées sur une image --- */
+  --glass: rgba(20, 20, 20, 0.96);
+  --glass-hover: rgba(45, 45, 45, 0.92);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  /* Quatre halos blancs très doux, aux mêmes positions/tailles/opacités que
+     ceux du site de référence (Higgsfield) — un fond uni avait l'air plus
+     plat que ce qu'on posait dessus. */
+  background:
+    radial-gradient(23.93% 26.98% at 100% 0%, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 73.08%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(34.93% 41.39% at 92.71% 106.14%, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 73.08%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(31.57% 33.97% at -2.15% 107.04%, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 73.08%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(39.39% 24% at -13.58% 35.4%, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 73.08%, rgba(255, 255, 255, 0) 99.97%),
+    var(--bg);
+  color: var(--text);
+  /* Rappel explicite : `inter.className` la pose déjà ici, mais la variable
+     rend la police disponible aux nœuds rendus hors de <body>. */
+  font-family: var(--font-sans), sans-serif;
+  font-size: var(--fs-lg);
+  line-height: 1.45;
+  letter-spacing: -0.011em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* Ligatures et crénage activés : sur Geist ça resserre les paires « fi »,
+     « Tu », « Av » qui bavaient légèrement dans les libellés. */
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "kern" 1, "liga" 1;
+}
+
+/* Les chiffres qui changent en place (crédits, compteurs, dimensions) passent
+   en chasse fixe : sans ça la ligne se décale à chaque incrément. */
+.tnum,
+input[type="number"] {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Le crénage automatique dessert les très petits corps : en dessous de 12 px
+   il colle les lettres. On rend un peu d'air aux libellés secondaires. */
+.eyebrow,
+.acc-group-title,
+.tool-label,
+.as-side-title,
+.pop-head {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-faint);
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  letter-spacing: inherit;
+}
+
+/* Retour tactile : aucun des 46 contrôles ne réagissait au clic, seulement au
+   survol — l'interface paraissait inerte sur écran tactile, où le survol
+   n'existe pas. L'enfoncement est volontairement bref et faible ; au relâché
+   c'est --t qui reprend, d'où le rebond léger.
+   Exclusions : les poignées de curseur ont leur propre état, et le rognage du
+   sélecteur de dossier casse si la carte se met à l'échelle. */
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active {
+  transform: scale(0.97);
+  transition-duration: var(--t-fast);
+}
+
+button {
+  transition: transform var(--t) var(--ease-spring);
+}
+
+/* La bulle « Générer » se soulève au survol : à l'appui elle doit redescendre
+   *et* se comprimer, sinon le clic ne se sent pas. */
+.generate-btn:not(:disabled):active {
+  transform: translateY(0) scale(0.97);
+}
+
+input,
+textarea,
+select {
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
+/* ---------- Finitions globales ---------- */
+
+/* Barres de défilement : une seule apparence partout. Elles étaient stylées
+   au cas par cas sur 5 conteneurs, les autres gardaient celle du système. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-4) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--surface-3);
+  border-radius: var(--r-pill);
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--surface-4);
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Focus clavier : anneau d'accent visible sur tout élément interactif.
+   L'app n'avait quasiment aucun style de focus — impossible de naviguer
+   au clavier en voyant où l'on se trouve. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-xs);
+}
+
+/* La souris ne doit pas déclencher l'anneau */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Éléments désactivés : traitement uniforme */
+button:disabled,
+input:disabled,
+a[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+::selection {
+  background: var(--accent);
+  color: #0a0a0a;
+}
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Navbar top ---------- */
+
+.topnav {
+  height: 46px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  /* Même couleur que le fond de page (pas un noir différent) et pas de trait
+     de séparation : la barre doit se fondre dans la page, pas se détacher
+     avec une intersection visible. */
+  background: var(--bg);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.topnav-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.topnav-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  background: transparent;
+  border: none;
+  border-radius: var(--r-sm);
+  color: var(--text-dim);
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  transition: color var(--t-fast), background var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.nav-link:hover {
+  color: var(--text);
+  background: var(--tint-1);
+}
+
+.nav-link.active {
+  color: var(--text);
+  background: var(--tint-2);
+}
+
+.topnav-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+}
+
+/* Enveloppe credits-chip + avatar + panneau, un seul ref pour le clic
+   extérieur (voir le commentaire dans page.js) — garde le même alignement
+   flex que quand ces deux boutons étaient des enfants directs de
+   .topnav-right. */
+.account-widget {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.credits-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px 7px 9px;
+  background: var(--surface-2);
+  border: none;
+  border-radius: var(--r-pill);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  transition: background var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.credits-chip:hover {
+  background: var(--surface-3);
+}
+
+.credits-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: linear-gradient(135deg, #2c2c34, #17171d);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  transition: box-shadow var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.avatar:hover {
+  box-shadow: 0 0 16px var(--accent-glow);
+}
+
+/* ---------- Menu compte ---------- */
+
+.account-menu {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  width: 328px;
+  max-height: min(78vh, 720px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Léger halo d'accent en haut, posé sur le même dégradé gris que les
+     autres panneaux — donne de la profondeur sans dépareiller du reste. */
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(212, 255, 79, 0.07), transparent 60%),
+    linear-gradient(180deg, var(--surface-4), var(--surface));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-xl);
+  padding: 6px;
+  box-shadow: var(--e-3);
+  z-index: 60;
+  transform-origin: top right;
+  animation: menu-in var(--t) var(--ease-spring);
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* --- Identité --- */
+
+.acc-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 12px 14px;
+}
+
+.acc-avatar {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--on-accent);
+  background: linear-gradient(140deg, var(--accent), #7fd93a 55%, #35c9b0);
+  box-shadow: 0 0 0 3px rgba(212, 255, 79, 0.12);
+}
+
+.acc-id {
+  flex: 1;
+  min-width: 0;
+}
+
+.acc-name {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.acc-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  margin-top: 2px;
+}
+
+.acc-plan {
+  flex-shrink: 0;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: var(--r-pill);
+  color: var(--text-dim);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.acc-plan.sync {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* --- Carte crédits --- */
+
+.acc-credits {
+  margin: 0 6px 6px;
+  padding: 13px 14px 14px;
+  border-radius: var(--r-lg);
+  background: linear-gradient(160deg, rgba(212, 255, 79, 0.09), rgba(255, 255, 255, 0.02));
+  border: 1px solid var(--border);
+}
+
+.acc-credits.low {
+  background: linear-gradient(160deg, var(--danger-dim), rgba(255, 255, 255, 0.02));
+  border-color: rgba(255, 92, 92, 0.28);
+}
+
+/* Pas de clé / crédits inconnus : carte neutre, pas de teinte « premium » */
+.acc-credits.muted {
+  background: var(--surface-2);
+}
+
+.acc-credits-empty {
+  margin-top: 7px;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.acc-credits-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.acc-credits-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-faint);
+}
+
+.acc-credits-pct {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.acc-credits-num {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 7px 0 10px;
+  font-size: var(--fs-5xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.acc-credits-num em {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  font-style: normal;
+  color: var(--text-faint);
+}
+
+.acc-bar {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.acc-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent-glow);
+  transition: width 0.4s var(--ease), transform var(--t) var(--ease-spring);
+}
+
+.acc-credits.low .acc-bar > span {
+  background: var(--danger);
+  box-shadow: 0 0 10px rgba(255, 92, 92, 0.5);
+}
+
+.acc-alert {
+  margin-top: 9px;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--danger-soft);
+}
+
+/* --- Incitation compte cloud --- */
+
+.acc-upsell {
+  margin: 0 6px 6px;
+  padding: 12px 14px 14px;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.acc-upsell-text {
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--text-dim);
+  margin-bottom: 11px;
+}
+
+.acc-upsell-btns {
+  display: flex;
+  gap: 7px;
+}
+
+.acc-btn {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.acc-btn:hover:not(:disabled) {
+  background: var(--surface-4, #2a2a30);
+  border-color: var(--border-strong);
+}
+
+.acc-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.acc-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.acc-btn.primary:hover {
+  box-shadow: 0 0 18px var(--accent-glow);
+}
+
+/* --- Groupes --- */
+
+.acc-group {
+  padding: 11px 12px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.acc-group.last {
+  padding: 6px;
+}
+
+.acc-group-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.acc-chip {
+  margin-left: auto;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 3px 7px;
+  border-radius: var(--r-pill);
+  text-transform: none;
+}
+
+.acc-chip.ok {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.acc-chip.warn {
+  color: var(--danger-soft);
+  background: var(--danger-dim);
+}
+
+.acc-chip.info {
+  color: var(--text-faint);
+  background: var(--tint-1);
+}
+
+.acc-hint {
+  margin: -4px 0 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+
+.acc-hint a {
+  color: var(--text-dim);
+  text-decoration: underline;
+}
+
+/* --- Lignes d'action --- */
+
+.acc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 10px;
+  border-radius: var(--r-md);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: var(--text-dim);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  transition: background var(--t-fast), color var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.acc-row:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.acc-row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.acc-row.danger:hover {
+  background: var(--danger-dim);
+  color: var(--danger-soft);
+}
+
+.acc-expand {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 10px 6px;
+}
+
+/* ---------- Réglage à interrupteur (menu compte) ---------- */
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+}
+
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+.setting-name {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--text);
+}
+
+.setting-desc {
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--text-faint);
+}
+
+.setting-switch {
+  flex-shrink: 0;
+  width: 36px;
+  height: 20px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 2px;
+  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), transform var(--t) var(--ease-spring);
+}
+
+.setting-switch.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.setting-knob {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-faint);
+  transition: transform var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+
+.setting-switch.on .setting-knob {
+  background: #0a0a0a;
+  transform: translateX(16px);
+}
+
+.text-input {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  color: var(--text);
+  padding: 10px 12px;
+  font-size: var(--fs-md);
+  outline: none;
+  transition: border-color var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.text-input:focus {
+  border-color: var(--accent);
+}
+
+.key-row {
+  display: flex;
+  gap: 6px;
+}
+
+.key-save {
+  padding: 0 15px;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--r-md);
+  color: var(--on-accent);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  transition: filter var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.key-save:hover {
+  filter: brightness(1.08);
+}
+
+.mcp-token-input {
+  width: 100%;
+  padding: 6px 8px;
+  font-size: var(--fs-xs);
+  /* `monospace` seul retombe sur Courier, qui jure avec le reste. On vise les
+     polices de code du système, où 0/O et 1/l/I se distinguent — utile pour un
+     jeton qu'on relit à l'œil. */
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xs);
+  color: var(--accent);
+  cursor: pointer;
+}
+.mcp-hint {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  line-height: 1.3;
+}
+/* Sépare visuellement l'option principale (URL seule) de l'alternative
+   avancée (en-tête), pour que la hiérarchie soit lisible d'un coup d'œil. */
+.mcp-hint-secondary {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.mcp-hint code {
+  background: var(--surface);
+  padding: 1px 4px;
+  border-radius: var(--r-xs);
+  font-size: var(--fs-2xs);
+  color: var(--text-dim);
+  word-break: break-all;
+}
+
+/* Auth modal */
+
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  z-index: 100;
+  animation: fade-in var(--t) var(--ease-out);
+}
+
+.auth-modal {
+  width: min(400px, calc(100vw - 32px));
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-xl);
+  padding: 32px 28px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7);
+}
+
+.auth-title {
+  font-size: var(--fs-3xl);
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 6px;
+}
+
+.auth-subtitle {
+  font-size: var(--fs-md);
+  color: var(--text-dim);
+  margin: 0 0 20px;
+  line-height: 1.5;
+}
+
+.auth-input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  margin-bottom: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: var(--text);
+  font-size: var(--fs-lg);
+  outline: none;
+  transition: border-color var(--t-fast), transform var(--t) var(--ease-spring);
+  box-sizing: border-box;
+}
+
+.auth-input:focus {
+  border-color: var(--accent);
+}
+
+.auth-error {
+  font-size: var(--fs-sm);
+  color: var(--danger);
+  margin-bottom: 10px;
+}
+
+.auth-submit {
+  display: block;
+  width: 100%;
+  height: 46px;
+  margin-top: 6px;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--r-md);
+  color: var(--on-accent);
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.auth-submit:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.auth-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-switch {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: var(--fs-md);
+  cursor: pointer;
+  text-align: center;
+  transition: color var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.auth-switch:hover {
+  color: var(--accent);
+}
+
+/* ---------- Galerie ---------- */
+
+.canvas {
+  flex: 1;
+  padding: 18px 20px 250px;
+  /* Ancre `.empty-state`, centré en absolu ci-dessous — sans ça, l'écran
+     vide (Voix, Musique, ou Image/Vidéo avant la première génération)
+     restait plaqué en haut avec un grand vide au-dessus du composer fixe. */
+  position: relative;
+}
+
+/* Grille uniforme : toutes les créas au même niveau quel que soit le format */
+.masonry {
+  display: grid;
+  width: 100%;
+  /* Le nombre de colonnes vient du curseur de densité, posé en variable par le
+     JSX. Avec `grid-template-columns` en style en ligne, aucune media query ne
+     pouvait le corriger : la grille restait à 5 colonnes sur mobile, soit des
+     vignettes de 63 px pour des boutons de 32. */
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* Pas d'`overflow: hidden` ici : il rognerait le menu « … » qui déborde de
+   la carte. Le rognage est porté par les enfants (média, voile, états). */
+/* Entrée en cascade : les vignettes se posent l'une après l'autre au lieu
+   d'apparaître d'un bloc. Le décalage est plafonné aux 12 premières — au-delà
+   la carte est hors écran, attendre ne servirait qu'à retarder l'affichage. */
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.masonry > * {
+  animation: card-in var(--t-slow) var(--ease-out) backwards;
+}
+
+  .masonry > *:nth-child(1) { animation-delay: 0ms; }
+  .masonry > *:nth-child(2) { animation-delay: 28ms; }
+  .masonry > *:nth-child(3) { animation-delay: 56ms; }
+  .masonry > *:nth-child(4) { animation-delay: 84ms; }
+  .masonry > *:nth-child(5) { animation-delay: 112ms; }
+  .masonry > *:nth-child(6) { animation-delay: 140ms; }
+  .masonry > *:nth-child(7) { animation-delay: 168ms; }
+  .masonry > *:nth-child(8) { animation-delay: 196ms; }
+  .masonry > *:nth-child(9) { animation-delay: 224ms; }
+  .masonry > *:nth-child(10) { animation-delay: 252ms; }
+  .masonry > *:nth-child(11) { animation-delay: 280ms; }
+  .masonry > *:nth-child(12) { animation-delay: 308ms; }
+
+.m-card {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  transition: transform var(--t) var(--ease), box-shadow var(--t) var(--ease);
+}
+
+.m-card img,
+.m-card video,
+.m-overlay,
+.m-pending,
+.m-fail {
+  border-radius: var(--r-md);
+}
+
+/* Fondu au chargement : la classe est posée par `reveal` sur onLoad/onError.
+   L'échelle de départ est infime — juste assez pour que la vignette semble se
+   poser dans son cadre plutôt que d'y clignoter. */
+.m-card img,
+.m-card video {
+  opacity: 0;
+  transform: scale(1.015);
+  transition:
+    opacity var(--t-slow) var(--ease-out),
+    transform var(--t-slow) var(--ease-out);
+}
+
+.m-card img.is-loaded,
+.m-card video.is-loaded {
+  opacity: 1;
+  transform: none;
+}
+
+.m-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--e-1);
+}
+
+.m-card.selected {
+  outline: 2.5px solid var(--accent);
+  outline-offset: -2.5px;
+}
+
+.m-select {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  background: rgba(10, 10, 10, 0.45);
+  color: var(--on-accent);
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity var(--t-fast), background var(--t-fast), border-color var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.m-card:hover .m-select,
+.m-card.selected .m-select {
+  opacity: 1;
+}
+
+.m-card.selected .m-select {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.m-card img,
+.m-card video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  cursor: zoom-in;
+}
+
+.m-pending {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(160deg, #161616, #101010);
+}
+
+.shimmer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.06) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.pending-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  z-index: 1;
+}
+
+.spinner {
+  width: 26px;
+  height: 26px;
+  border: 2.5px solid var(--surface-3);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.spinner.small {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.m-fail {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: var(--danger);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  padding: 14px;
+}
+
+.m-fail span {
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+
+.m-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 11px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), transparent 35%, transparent 62%, rgba(0, 0, 0, 0.7));
+  opacity: 0;
+  transition: opacity var(--t-fast), transform var(--t) var(--ease-spring);
+  pointer-events: none;
+}
+
+.m-card:hover .m-overlay {
+  opacity: 1;
+}
+
+.card-model {
+  align-self: flex-start;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 4px 8px;
+  border-radius: var(--r-xs);
+  background: rgba(10, 10, 10, 0.75);
+  backdrop-filter: blur(6px);
+  color: var(--accent);
+  margin-left: 26px;
+}
+
+/* ---------- Rail d'actions vertical (survol d'une carte) ---------- */
+
+.m-rail {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  opacity: 0;
+  transition: opacity var(--t-fast), transform var(--t) var(--ease-spring);
+  pointer-events: none;
+}
+
+/* Reste visible tant qu'un menu de cette carte est ouvert */
+.m-card:hover .m-rail,
+.m-rail:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.m-rail-btn {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: var(--glass);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.m-rail-btn:hover {
+  background: var(--glass-hover);
+}
+
+.m-rail-btn.fav {
+  color: var(--fav);
+}
+
+/* Infobulle : rendue par le bouton lui-même via data-tip, à gauche de la
+   pastille. Le cœur n'en a pas (pas d'attribut). */
+.m-rail-btn[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  right: calc(100% + 9px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--raised-2);
+  color: #fff;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.m-rail-btn[data-tip]:hover::after {
+  opacity: 1;
+}
+
+/* ---------- Menu « … » d'une carte ---------- */
+
+.m-more-wrap {
+  position: relative;
+}
+
+.m-menu {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 9px);
+  z-index: 20;
+  width: 214px;
+  padding: 6px;
+  border-radius: var(--r-md);
+  background: linear-gradient(180deg, var(--surface-4), var(--surface));
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--e-2);
+  transform-origin: top right;
+  animation: menu-in var(--t) var(--ease-spring);
+}
+
+.m-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.m-menu button:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.m-menu button svg {
+  flex-shrink: 0;
+  color: var(--text-dim);
+}
+
+/* Le chevron du sous-menu se colle à droite */
+.m-menu button svg:last-child:not(:first-child) {
+  margin-left: auto;
+}
+
+.m-menu button.danger {
+  color: var(--danger-soft);
+}
+
+.m-menu button.danger svg {
+  color: var(--danger-soft);
+}
+
+.m-menu-sep {
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--border);
+}
+
+.m-menu-sub {
+  margin: 2px 0 2px 12px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.m-menu-empty {
+  display: block;
+  padding: 8px 10px;
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+
+.m-overlay-prompt {
+  font-size: var(--fs-sm);
+  color: #e8e8ee;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------- Liste voix / musique (pas de vignette visuelle → pas de masonry) ---------- */
+
+.audio-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 20px 140px;
+}
+
+.audio-card {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audio-card.fail {
+  border-color: rgba(255, 90, 90, 0.35);
+}
+
+.audio-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.audio-tag {
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+
+.audio-card-prompt {
+  font-size: var(--fs-sm);
+  color: var(--text);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.audio-card-pending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+.audio-card-fail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--fs-sm);
+  color: #ff8a8a;
+}
+
+.audio-card-tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audio-track {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.audio-track-label {
+  font-size: var(--fs-2xs);
+  color: var(--text-faint);
+  flex-shrink: 0;
+}
+
+.audio-track audio {
+  flex: 1;
+  height: 36px;
+}
+
+.audio-track .m-rail-btn {
+  flex-shrink: 0;
+}
+
+.audio-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.empty-state {
+  /* Centré dans `.canvas` (voir `position: relative` ci-dessus) plutôt que
+     plaqué en haut avec de la padding : sur un écran vide, ce bloc faisait
+     `justify-content: center` sur LUI-MÊME sans jamais être étiré à la
+     hauteur de `.canvas`, donc sans effet visible — tout le vide constaté
+     restait en bas, entre son contenu et le composer fixe. */
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(520px, calc(100% - 40px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.empty-state h2 {
+  color: var(--text);
+  font-size: var(--fs-4xl);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.empty-state span {
+  font-size: var(--fs-md);
+  max-width: 400px;
+  line-height: 1.55;
+  color: var(--text-faint);
+}
+
+.ghost-grid {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 26px;
+  -webkit-mask-image: linear-gradient(to bottom, black 40%, transparent);
+  mask-image: linear-gradient(to bottom, black 40%, transparent);
+}
+
+.ghost {
+  display: block;
+  width: 92px;
+  border-radius: var(--r-md);
+  background: linear-gradient(160deg, var(--surface-2), var(--surface));
+  border: 1px solid var(--border);
+}
+
+.ghost.g-square {
+  height: 92px;
+}
+
+.ghost.g-wide {
+  width: 150px;
+  height: 86px;
+}
+
+.ghost.g-tall {
+  height: 138px;
+}
+
+/* ---------- Statics : bibliothèque de concepts ---------- */
+
+.lib-row {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.lib-block {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 14px;
+}
+
+.lib-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 11px;
+}
+
+.lib-title {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.lib-count {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  background: var(--accent-dim);
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.lib-hint {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  margin-left: auto;
+}
+
+.lib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+}
+
+.lib-thumb {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+}
+
+.lib-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lib-add {
+  aspect-ratio: 4 / 5;
+  border-radius: var(--r-sm);
+  border: 1.5px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-faint);
+  display: grid;
+  place-items: center;
+  transition: all var(--t-fast);
+}
+
+.lib-add:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.count-input {
+  width: 52px;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.count-input::-webkit-outer-spin-button,
+.count-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+}
+
+@media (max-width: 860px) {
+  .lib-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Composer flottant ---------- */
+
+.composer {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 18px;
+  width: min(880px, calc(100vw - 24px));
+  /* Aplat uni avant : rien ne donnait de relief à la barre. Un dégradé du
+     gris (haut) vers le noir (bas) lui donne de la profondeur, comme les
+     barres de composition des outils comparables (Higgsfield…). Le bas
+     s'arrête à --surface (pas --bg, le fond de la page) : sinon le bas de la
+     barre se fond dans la page et il ne reste qu'un reflet en haut, pas un
+     vrai dégradé perçu sur toute la hauteur. La barre porte le dégradé le
+     plus marqué de l'appli (au-delà de --surface-4, le jeton le plus clair de
+     l'échelle) : c'est l'élément central de l'écran, il doit se voir plus que
+     les menus qui s'ouvrent par-dessus. */
+  background: linear-gradient(180deg, #3d3d3d, var(--surface));
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: 14px 16px;
+  z-index: 40;
+  box-shadow: var(--e-3);
+  transition: border-color var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.composer-hidden {
+  display: none;
+}
+
+.composer.drag-over {
+  border-color: var(--accent);
+  box-shadow: var(--e-3), 0 0 0 3px var(--accent-dim);
+}
+
+.composer-error {
+  margin-bottom: 10px;
+  padding: 9px 12px;
+  background: var(--danger-dim);
+  border: 1px solid rgba(255, 92, 92, 0.3);
+  border-radius: var(--r-md);
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+
+.composer-refs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ref-thumb {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+}
+
+.ref-thumb.err {
+  border-color: var(--danger);
+}
+
+.ref-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ref-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: grid;
+  place-items: center;
+}
+
+.ref-overlay.err-mark {
+  font-size: var(--fs-xl);
+}
+
+.ref-remove {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.8);
+  color: #fff;
+  font-size: var(--fs-3xs);
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.ref-remove:hover {
+  background: var(--danger);
+}
+
+/* Première ligne du composer : bouton « + » compact aligné avec le prompt,
+   pour que la barre reste sur une seule ligne quand elle est vide */
+.composer-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ref-add {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-dim);
+  display: grid;
+  place-items: center;
+  transition: all var(--t-fast);
+}
+
+.ref-add:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.composer-input {
+  /* `flex: 1` ne suffisait pas seul : il ne s'applique que si le parent
+     direct est en `display: flex` (le cas dans `.composer-top`, utilisé par
+     Image/Vidéo). Statics, Voix et Musique posent ce textarea directement
+     dans `.composer` (un bloc, pas un flex) — sans `width: 100%` en repli,
+     il retombait sur la largeur intrinsèque d'un <textarea> (~20 caractères)
+     et le placeholder se repliait sur 2-3 lignes au lieu de tenir sur une.
+  */
+  width: 100%;
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: var(--fs-xl);
+  line-height: 1.55;
+  resize: none;
+  outline: none;
+  padding: 6px 2px 0;
+  max-height: 180px;
+}
+
+.composer-input::placeholder {
+  color: var(--text-faint);
+}
+
+.composer-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.composer-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.composer-right {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+}
+
+/* Pills du composer */
+
+.pop-wrap {
+  position: relative;
+}
+
+.c-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  background: var(--surface-3);
+  border: none;
+  border-radius: var(--r-md);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.c-pill:hover,
+.c-pill.open {
+  background: #2e2e2e;
+}
+
+.c-pill.active {
+  color: var(--accent);
+}
+
+.c-pill-caret {
+  flex-shrink: 0;
+  color: var(--text-faint);
+}
+
+.c-pill svg {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+/* Logo du fournisseur dans le bouton de sélection — pas de pastille ici,
+   la couleur d'accent (toujours le modèle choisi) suffit à le distinguer
+   sur la barre. La pastille #3b3f42 reste réservée à la liste déroulante. */
+.c-pill-badge {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+}
+
+.c-pill-badge svg {
+  display: block;
+}
+
+.pop-panel {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  min-width: 230px;
+  max-height: 340px;
+  overflow-y: auto;
+  /* Même dégradé que la barre de composition : un aplat sur un panneau
+     flottant le fait paraître plus plat que ce qu'il pose au-dessus. */
+  background: linear-gradient(180deg, var(--surface-4), var(--surface));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  padding: 6px;
+  box-shadow: var(--e-2);
+  z-index: 45;
+  /* Le panneau s'ouvre VERS LE HAUT : pivoter depuis le sommet le faisait
+     grandir en s'éloignant de sa pastille. */
+  transform-origin: bottom center;
+  animation: pop-in var(--t) var(--ease-spring);
+}
+
+/* Le menu des modèles porte une description sous chaque nom : il lui faut
+   plus de largeur que les menus de réglages (format, durée…). */
+.pop-panel-model,
+.pop-panel-smodel {
+  width: 420px;
+  max-height: 60vh;
+  padding: 8px;
+  border-radius: var(--r-lg);
+}
+
+/* Posée par `placePopPanel` quand le panneau, ancré à gauche par défaut,
+   déborderait à droite de l'écran (pastille format/qualité, plus loin dans
+   la rangée que le modèle). */
+.pop-panel-flip {
+  left: auto;
+  right: 0;
+}
+
+/* ---------- Réglages fins voix (stabilité, similarité, style, vitesse) ---------- */
+
+.pop-panel-speechsettings {
+  width: 260px;
+}
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 8px 4px;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+.settings-row span {
+  flex: 0 0 64px;
+}
+
+.settings-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.settings-row em {
+  flex: 0 0 34px;
+  text-align: right;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+}
+
+.settings-row-select select {
+  flex: 1;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xs);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  padding: 5px 6px;
+}
+
+.settings-note {
+  flex: 1;
+  font-size: var(--fs-sm);
+  font-style: italic;
+  color: var(--text-faint);
+  cursor: help;
+}
+
+.settings-seg {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+}
+
+.settings-seg-btn {
+  flex: 1;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  border-radius: var(--r-xs);
+  padding: 5px 4px;
+  font-size: var(--fs-2xs);
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+}
+
+.settings-seg-btn.active {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.pop-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 4px 6px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: var(--text-faint);
+  transition: border-color var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.pop-search:focus-within {
+  border-color: var(--border-strong);
+}
+
+.pop-search input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-size: var(--fs-lg);
+}
+
+.pop-search input::placeholder {
+  color: var(--text-faint);
+}
+
+.pop-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 12px;
+  background: transparent;
+  border: none;
+  border-radius: var(--r-md);
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  text-align: left;
+  transition: background var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.pop-option:hover {
+  background: var(--tint-1);
+}
+
+/* La ligne sélectionnée reste visible même sans survol */
+.pop-option.selected {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.pop-check {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-size: var(--fs-md);
+}
+
+.pop-head {
+  padding: 10px 12px 7px;
+}
+
+.pop-model {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Les logos sont monochromes : la teinte vient d'ici, pas de la marque.
+   Pas de pastille derrière : juste le glyphe, posé sur le dégradé du panneau
+   lui-même — une case grise pleine faisait "icône d'appli", pas une liste de
+   modèles. La couleur d'accent, elle, reste réservée au modèle réellement
+   sélectionné — sinon toute la liste clignote en vert et l'œil ne peut plus
+   repérer le bon choix. */
+.pop-model-icon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: var(--r-md);
+  background: #3b3f42;
+  display: grid;
+  place-items: center;
+  color: var(--text-dim);
+}
+
+.pop-option.selected .pop-model-icon {
+  color: var(--accent);
+}
+
+.pop-model-icon svg {
+  display: block;
+}
+
+/* `.pop-model-name` peut être le seul texte d'une ligne (préréglages, à côté
+   d'un `.pop-tag`) ou empilé avec `.pop-model-desc` dans `.pop-model-text`
+   (liste de modèles, à côté de son icône) : `flex: 1` lui donne l'espace
+   disponible dans les deux cas, sans wrapper dédié pour le premier. */
+.pop-model-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.pop-model-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.pop-model-desc {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* En-tête de liste avec un bouton à droite (bascule Trier/Confirmer) — même
+   ligne que « ✦ Modèles », comme demandé : le bouton reste au même endroit
+   qu'on soit en train de trier ou pas. */
+.pop-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pop-sort-toggle {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: none;
+  background: var(--tint-1);
+  color: var(--text-dim);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.pop-sort-toggle:hover {
+  background: var(--tint-2);
+  color: var(--text);
+}
+
+.pop-sort-toggle.active {
+  background: var(--accent);
+  color: #05130c;
+}
+
+/* Conteneur framer-motion (Reorder.Group) : juste un bloc, la poignée/le
+   spring font le reste. */
+.pop-sort-list {
+  display: block;
+  width: 100%;
+}
+
+/* Ligne d'un modèle en mode Trier (Reorder.Item, voir SortableModelRow) :
+   même gabarit que .pop-option, poignée à gauche. `position: relative` est
+   déjà posé par framer-motion sur l'élément en cours de glisser — pas besoin
+   de le dupliquer ici. */
+.pop-option-sortable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: var(--r-md);
+  cursor: grab;
+  user-select: none;
+  background: var(--surface, transparent);
+}
+
+.pop-option-sortable:hover {
+  background: var(--tint-1);
+}
+
+.pop-option-sortable:active {
+  cursor: grabbing;
+}
+
+.pop-grip {
+  flex-shrink: 0;
+  color: var(--text-faint);
+  display: grid;
+  place-items: center;
+}
+
+.pop-tag {
+  flex-shrink: 0;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: var(--r-xs);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.ratio-shape {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.ratio-shape span {
+  display: block;
+  border: 1.5px solid currentColor;
+  border-radius: var(--r-xs);
+  opacity: 0.7;
+}
+
+/* Stepper + bouton générer */
+
+.count-stepper {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  background: var(--surface-3);
+  border: none;
+  border-radius: var(--r-md);
+  padding: 3px;
+}
+
+.step-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-sm);
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: var(--fs-xl);
+  display: grid;
+  place-items: center;
+  transition: all var(--t-fast);
+}
+
+.step-btn:hover:not(:disabled) {
+  background: #333;
+  color: var(--text);
+}
+
+.step-btn:disabled {
+  /* 0,3 donnait 1,65:1 : le « − » à 1 n'était pas atténué, il était invisible. */
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.step-value {
+  min-width: 40px;
+  text-align: center;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.generate-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 46px;
+  padding: 0 24px;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--r-lg);
+  color: var(--on-accent);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: 0 4px 28px var(--accent-glow);
+  transition: filter var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
+}
+
+.generate-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 36px var(--accent-glow);
+}
+
+.generate-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.gen-cost {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Vue détail (lightbox + panneau) ---------- */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.92);
+  backdrop-filter: blur(8px);
+  display: flex;
+  z-index: 100;
+  padding: 24px;
+  gap: 18px;
+  cursor: zoom-out;
+}
+
+.lb-stage {
+  /* Ancre les flèches de navigation : sans ça elles se positionnaient
+     par rapport à la surcouche pleine largeur et tombaient sur le panneau. */
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+
+.lb-stage img,
+.lb-stage video {
+  max-width: 100%;
+  max-height: calc(100vh - 48px);
+  border-radius: var(--r-md);
+  box-shadow: var(--e-3);
+  cursor: default;
+}
+
+.lb-panel {
+  width: 340px;
+  flex-shrink: 0;
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  padding: 16px;
+  overflow-y: auto;
+  cursor: default;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transform-origin: center;
+  animation: menu-in var(--t) var(--ease-spring);
+}
+.lb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lb-close {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+  border: none;
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  display: grid;
+  place-items: center;
+  transition: all var(--t-fast);
+}
+
+.lb-close:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.lb-section {
+  background: var(--surface);
+  border-radius: var(--r-md);
+  padding: 12px;
+}
+
+.lb-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-faint);
+  margin-bottom: 10px;
+}
+
+.lb-copy {
+  background: var(--surface-2);
+  border: none;
+  border-radius: var(--r-sm);
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  padding: 5px 10px;
+  text-transform: none;
+  letter-spacing: 0;
+  transition: all var(--t-fast);
+}
+
+.lb-copy:hover {
+  color: var(--text);
+  background: var(--surface-3);
+}
+
+.lb-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.lb-refs img {
+  width: 62px;
+  height: 62px;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-strong);
+}
+
+.lb-prompt {
+  font-size: var(--fs-md);
+  line-height: 1.6;
+  color: #d6d6dc;
+  max-height: 180px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.lb-detail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-size: var(--fs-md);
+}
+
+.lb-detail span:first-child {
+  color: var(--text-faint);
+}
+
+.lb-detail span:last-child {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.lb-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.lb-btn-row {
+  display: flex;
+  gap: 8px;
+}
+
+.lb-btn-row .lb-btn {
+  flex: 1;
+}
+
+.lb-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 14px;
+  background: var(--surface-2);
+  border: none;
+  border-radius: var(--r-md);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  text-decoration: none;
+  transition: all var(--t-fast);
+}
+
+.lb-btn:hover {
+  background: var(--surface-3);
+}
+
+.lb-btn.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 4px 24px var(--accent-glow);
+}
+
+.lb-btn.primary:hover {
+  filter: brightness(1.06);
+}
+
+@media (max-width: 860px) {
+  .lightbox {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .lb-panel {
+    width: 100%;
+  }
+  .lb-stage img,
+  .lb-stage video {
+    max-height: 55vh;
+  }
+}
+
+.dash-toolbar .c-pill {
+  height: 38px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font-weight: 500;
+  font-size: var(--fs-md);
+}
+
+.dash-toolbar .c-pill:hover {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+.dash-toolbar .c-pill:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.pill-filter.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.live-chip.on {
+  color: var(--text);
+}
+
+.live-chip.on .live-dot {
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+  animation: live-pulse 2s infinite;
+}
+
+.live-chip.err .live-dot {
+  background: var(--danger);
+}
+
+.live-chip.err {
+  color: var(--danger);
+}
+
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.sync-menu .text-input {
+  margin-bottom: 6px;
+}
+
+.sync-status.on {
+  color: var(--success);
+  background: rgba(110, 232, 124, 0.1);
+}
+
+.sync-status.on::before {
+  background: var(--success);
+  box-shadow: 0 0 6px rgba(110, 232, 124, 0.6);
+}
+
+.sync-platform .text-input {
+  background: var(--surface-2);
+  font-size: var(--fs-md);
+}
+
+.sync-help.small {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  margin: 10px 0 0;
+}
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-brand-name {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.app-logo {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  flex-shrink: 0;
+}
+
+.app-logo.studio {
+  background: linear-gradient(135deg, #e2ff62, #b8e62e);
+  color: #131600;
+  box-shadow: 0 2px 10px rgba(211, 249, 72, 0.35);
+}
+
+/* ---------- Barre de sélection groupée ---------- */
+
+.selection-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 108px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px 9px 16px;
+  background: var(--raised);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-pill);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+  z-index: 45;
+  transform-origin: bottom center;
+  animation: pop-in var(--t) var(--ease-spring);
+}
+
+.selection-count {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: nowrap;
+  padding-right: 4px;
+}
+
+.selection-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  background: var(--surface-3);
+  border: none;
+  border-radius: var(--r-pill);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.selection-btn:hover {
+  background: #333;
+}
+
+.selection-btn.danger:hover {
+  background: var(--danger-dim);
+  color: var(--danger);
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 720px) {
+  /* La feuille plein écran ancrée en bas (essayée avant) avalait toute la
+     largeur : impossible de toucher à côté pour fermer, et le clavier
+     surgissait avec elle. On revient à un popover compact ancré à sa
+     pastille comme sur desktop (`position: absolute` hérité, pas de
+     redéfinition ici), juste borné pour ne jamais dépasser l'écran. */
+  .pop-panel {
+    max-width: min(320px, calc(100vw - 24px));
+    max-height: 60vh;
+  }
+
+  /* `.pop-panel-model` imposait 420 px de large, plus large que l'écran. */
+  .pop-panel-model,
+  .pop-panel-smodel {
+    width: min(320px, calc(100vw - 24px));
+    max-height: 60vh;
+  }
+
+  /* La navbar réclamait ~570 px de largeur minimale contre 355 disponibles sur
+     un iPhone : l'avatar sortait de l'écran, donc le menu compte — et la saisie
+     de la clé API — devenaient inatteignables. Les onglets défilent, le bloc
+     de droite ne se comprime jamais. */
+  .topnav-links {
+    overflow-x: auto;
+    scrollbar-width: none;
+    min-width: 0;
+  }
+  .topnav-links::-webkit-scrollbar {
+    display: none;
+  }
+  .topnav-right {
+    flex-shrink: 0;
+  }
+  .app-brand-name {
+    display: none;
+  }
+
+  .masonry {
+    /* Deux colonnes maximum sur mobile, quel que soit le curseur. */
+    grid-template-columns: repeat(min(var(--cols, 2), 2), minmax(0, 1fr));
+  }
+  .canvas {
+    padding-bottom: 340px;
+  }
+
+  /* Navbar : resserre pour laisser de la place sur petit écran */
+  .topnav {
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .topnav-left {
+    gap: 6px;
+    min-width: 0;
+  }
+  .nav-link {
+    padding: 7px 9px;
+    font-size: var(--fs-md);
+  }
+  .credits-chip {
+    padding: 6px 10px 6px 7px;
+    font-size: var(--fs-sm);
+  }
+  .credits-num {
+    display: none;
+  }
+  .avatar {
+    width: 30px;
+    height: 30px;
+    font-size: var(--fs-sm);
+  }.account-menu {
+    position: fixed;
+    top: 62px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+
+  /* Composer : bottom sheet plein écran, plus haut car nombreux contrôles */
+  .composer {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    transform: none;
+    width: auto;
+    max-width: none;
+    padding: 10px 10px 8px;
+    border-radius: var(--r-lg);
+    max-height: 62vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .composer-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+  .composer-left {
+    display: flex;
+    /* Surtout PAS d'overflow ici : `overflow-x: auto` empêche `overflow-y`
+       d'être visible, et les panneaux (modèle, format, préréglages) s'ouvrent
+       vers le haut DANS ce conteneur — ils étaient rognés à 100 % sur mobile,
+       rendant le choix du modèle impossible. Les pastilles passent à la ligne. */
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+  .composer-right {
+    margin-left: 0;
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .count-stepper {
+    flex-shrink: 0;
+  }
+  .generate-btn {
+    flex: 1;
+    min-width: 0;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .c-pill {
+    flex-shrink: 0;
+  }
+  .composer-refs {
+    max-height: 84px;
+    overflow-y: auto;
+  }
+  .composer-input {
+    max-width: 100%;
+  }
+
+  /* Statics : dossiers empilés, vignettes plus petites */
+  .lib-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .lib-grid {
+    grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  }
+  .lib-hint {
+    display: none;
+  }
+
+  /* Barre de sélection : au-dessus du composer, pleine largeur */
+  .selection-bar {
+    left: 8px;
+    right: 8px;
+    bottom: calc(62vh + 16px);
+    transform: none;
+    width: auto;
+    justify-content: space-between;
+    overflow-x: auto;
+  }
+
+  /* Empty state : réduit les ghosts pour éviter le débordement */
+  .ghost-grid {
+    gap: 8px;
+  }
+  .ghost {
+    width: 56px;
+  }
+  .ghost.g-wide {
+    width: 86px;
+  }
+  .ghost.g-square {
+    height: 56px;
+  }
+  .ghost.g-tall {
+    height: 84px;
+  }
+  .empty-state h2 {
+    font-size: var(--fs-3xl);
+  }
+
+  /* Vue détail : pleine largeur, actions en 2 colonnes */
+  .lb-btn-row {
+    flex-wrap: wrap;
+  }
+}
+
+/* ---------- Section Dossiers (bibliothèque d'assets) ---------- */
+
+.canvas-assets {
+  padding: 0;
+  overflow: hidden;
+}
+
+.assets {
+  display: grid;
+  grid-template-columns: 244px 1fr;
+  height: 100%;
+  min-height: 0;
+}
+
+/* --- Colonne de gauche --- */
+
+.as-side {
+  border-right: 1px solid var(--border);
+  padding: 16px 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.as-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  height: 36px;
+  margin-bottom: 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-faint);
+}
+
+.as-search input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+
+.as-nav {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: var(--text-dim);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  text-align: left;
+  transition: background var(--t-fast), color var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.as-nav:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.as-nav.active {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.as-nav-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.as-nav-count {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.as-side-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 18px 0 6px;
+  padding: 0 10px;
+}
+
+.as-add {
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: var(--fs-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.as-add:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.as-side-hint {
+  padding: 4px 10px;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--text-faint);
+}
+
+/* Les actions du dossier n'apparaissent qu'au survol pour garder la liste calme */
+.as-folder {
+  position: relative;
+}
+
+.as-folder-actions {
+  display: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.as-folder:hover .as-folder-actions {
+  display: flex;
+}
+
+.as-folder:hover .as-nav-count {
+  display: none;
+}
+
+.as-folder-actions button {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.as-folder-actions button:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+/* --- Grille --- */
+
+.as-main {
+  overflow-y: auto;
+  padding: 20px 24px 120px;
+  min-height: 0;
+}
+
+.as-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.as-head h2 {
+  font-size: var(--fs-3xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.as-head-count {
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.as-zoom {
+  margin-left: auto;
+}
+
+.as-zoom input {
+  width: 130px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.as-group {
+  margin-bottom: 26px;
+}
+
+.as-group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 11px;
+}
+
+.as-group-date {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.as-group-count {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-faint);
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+.as-check {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  border: 1.5px solid var(--border-strong);
+  color: var(--on-accent);
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.as-check.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.as-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.as-card {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: border-color var(--t-fast), transform var(--t-fast);
+}
+
+.as-card:hover {
+  transform: translateY(-2px);
+}
+
+.as-card.selected {
+  border-color: var(--accent);
+}
+
+.as-card img,
+.as-card video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Voile sombre au survol pour que les boutons restent lisibles sur une
+   image claire */
+.as-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.45), transparent 42%);
+  opacity: 0;
+  transition: opacity var(--t-fast), transform var(--t) var(--ease-spring);
+  pointer-events: none;
+}
+
+.as-card:hover::after,
+.as-card.selected::after {
+  opacity: 1;
+}
+
+.as-card-check,
+.as-card-fav,
+.as-card-out {
+  position: absolute;
+  top: 8px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-xs);
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  /* Invisible ET cliquable, c'était un piège : au doigt, effleurer un coin de
+     carte mettait en favori ou sortait l'image d'un dossier, sans le moindre
+     retour visuel. Ce qu'on ne voit pas ne doit pas répondre. */
+  pointer-events: none;
+  transition: opacity var(--t-fast), background var(--t-fast), border-color var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.as-card-check { left: 8px; }
+.as-card-fav   { right: 8px; }
+.as-card-out   { right: 38px; font-size: var(--fs-xs); }
+
+.as-card:hover .as-card-check,
+.as-card:hover .as-card-fav,
+.as-card:hover .as-card-out,
+.as-card.selected .as-card-check,
+.as-card-fav.on {
+  opacity: 1;
+}
+
+.as-card:hover .as-card-check,
+.as-card:hover .as-card-fav,
+.as-card:hover .as-card-out,
+.as-card-check:focus-visible,
+.as-card-fav:focus-visible,
+.as-card-out:focus-visible,
+.as-card-fav.on {
+  pointer-events: auto;
+}
+
+/* Écran tactile : il n'y a pas de survol pour les révéler. Les laisser à zéro
+   revenait à rendre le favori et le rangement inaccessibles au doigt. */
+@media (hover: none) {
+  .as-card-check,
+  .as-card-fav,
+  .as-card-out {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .m-rail,
+  .m-select {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.as-card-check.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.as-card-fav.on {
+  color: var(--fav);
+  border-color: rgba(255, 92, 138, 0.6);
+}
+
+.as-card-out:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+.as-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 80px 20px;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+.as-empty svg {
+  width: 34px;
+  height: 34px;
+  opacity: 0.5;
+}
+
+.as-empty p {
+  font-size: var(--fs-md);
+  max-width: 320px;
+  line-height: 1.5;
+}
+
+/* --- Compteur dans l'onglet de nav --- */
+
+.nav-count {
+  margin-left: 6px;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-link.active .nav-count {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* --- Sélecteur de dossier dans la barre de sélection --- */
+
+.sel-folder {
+  position: relative;
+}
+
+.sel-folder-menu {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 210px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: var(--r-md);
+  background: linear-gradient(180deg, var(--surface-4), var(--surface));
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+  transform-origin: top left;
+  animation: menu-in var(--t) var(--ease-spring);
+}
+
+.sel-folder-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text-dim);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sel-folder-menu button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.sel-folder-menu button span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sel-folder-menu button em {
+  font-style: normal;
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+.sel-folder-new {
+  color: var(--accent) !important;
+  border-top: 1px solid var(--border) !important;
+  border-radius: 0 0 9px 9px !important;
+  margin-top: 4px;
+}
+
+@media (max-width: 820px) {
+  .assets {
+    grid-template-columns: 1fr;
+  }
+  .as-side {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    max-height: 200px;
+  }
+}
+
+/* Saisie inline pour créer / renommer un dossier */
+.as-folder-input {
+  width: 100%;
+  padding: 8px 10px;
+  margin: 1px 0;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--accent);
+  outline: none;
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 500;
+}
+
+.sel-folder-menu .as-folder-input {
+  margin-top: 4px;
+}
+
+.as-folder-confirm {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.as-folder-confirm button {
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+
+.as-folder-confirm .yes {
+  background: var(--danger-dim);
+  color: var(--danger-soft);
+}
+
+.as-folder-confirm .yes:hover {
+  background: var(--danger);
+  color: #fff;
+}
+
+/* Barre secondaire sous la navbar, dédiée au réglage de densité de grille */
+.subbar {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Cadre : boîte cliquable plus grande que la piste visible, pour une cible
+   de interaction confortable malgré une piste fine. */
+.grid-zoom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 172px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+/* Slider minimaliste à 5 crans (3 à 7 colonnes) : piste fine, poignée ronde
+   pleine blanche cerclée d'accent. `step="1"` sur des bornes entières suffit
+   à obtenir le magnétisme demandé — le navigateur ne laisse jamais la
+   poignée s'arrêter entre deux valeurs. */
+.grid-zoom input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 144px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  cursor: pointer;
+  outline: none;
+}
+
+.grid-zoom input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+}
+
+/* Poignée blanche au repos ; l'anneau d'accent n'apparaît qu'au survol et
+   pendant le glissement. */
+.grid-zoom input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #fff;
+  cursor: pointer;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.grid-zoom input[type="range"]:hover::-webkit-slider-thumb,
+.grid-zoom input[type="range"]:active::-webkit-slider-thumb {
+  border-color: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+.grid-zoom input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+}
+
+.grid-zoom input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #fff;
+  cursor: pointer;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.grid-zoom input[type="range"]:hover::-moz-range-thumb,
+.grid-zoom input[type="range"]:active::-moz-range-thumb {
+  border-color: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+/* --- Bouton Dossiers, isolé près du compte (façon "Assets" chez Higgsfield) --- */
+
+.dossiers-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  background: transparent;
+  border: none;
+  border-radius: var(--r-sm);
+  color: var(--text-dim);
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  transition: color var(--t-fast), background var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.dossiers-link:hover {
+  color: var(--text);
+  background: var(--tint-1);
+}
+
+.dossiers-link.active {
+  color: var(--text);
+  background: var(--tint-2);
+}
+
+/* ---------- Gomme à objets ---------- */
+
+.eraser {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(94vw, 900px);
+  max-height: 92vh;
+  padding: 16px;
+  border-radius: var(--r-xl);
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--e-3);
+}
+
+.eraser-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.eraser-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.eraser-hint {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+
+/* L'image et le masque sont superposés au pixel près */
+.eraser-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: #000;
+}
+
+/* Le conteneur prend la taille exacte de l'image affichée ; le canvas s'y
+   superpose en 100 %/100 % tout en gardant sa résolution native */
+.eraser-wrap {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+  max-width: 100%;
+  max-height: 62vh;
+  /* Confine le mix-blend-mode du masque à l'image : sans ça il se mélange
+     aussi avec le fond de la page et délave tout le visuel */
+  isolation: isolate;
+}
+
+.eraser-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: 62vh;
+  object-fit: contain;
+}
+
+/* Calque visible : part transparent et ne reçoit que les traits, déjà
+   dessinés en lime semi-opaque. Aucun filtre ni opacité globale — un canvas
+   blanc affiché en semi-transparence délavait toute l'image. */
+.eraser-mask {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* Vrai masque noir/blanc envoyé à l'API : jamais affiché */
+.eraser-mask-hidden {
+  display: none;
+}
+
+.eraser-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.eraser-brush {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.eraser-brush input[type="range"] {
+  width: 120px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.eraser-brush span {
+  min-width: 42px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+}
+
+.eraser-prompt {
+  flex: 1;
+  min-width: 180px;
+}
+
+.eraser-tools .acc-btn {
+  flex: 0 0 auto;
+  min-width: 130px;
+}
+
+/* ---------- Menu déroulant de l'onglet Image ---------- */
+
+.nav-drop {
+  position: relative;
+}
+
+.nav-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 70;
+  /* Pont invisible par-dessus l'espace bouton/menu : sans lui, la souris
+     « sort » du groupe en traversant et le menu se referme */
+}
+
+.nav-menu::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 0;
+  right: 0;
+  height: 10px;
+}
+
+.nav-menu {
+  width: 300px;
+  padding: 8px;
+  border-radius: var(--r-lg);
+  background: linear-gradient(180deg, var(--surface-4), var(--surface));
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.8);
+  transform-origin: top left;
+  animation: menu-in var(--t) var(--ease-spring);
+}
+
+.nav-menu-head {
+  padding: 8px 10px 6px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-faint);
+}
+
+.nav-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.nav-menu-item:hover {
+  background: var(--tint-1);
+}
+
+.nav-menu-item.active {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.nav-menu-icon {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-md);
+  background: var(--tint-1);
+  border: 1px solid var(--border);
+  color: var(--accent);
+}
+
+.nav-menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nav-menu-name {
+  font-size: var(--fs-lg);
+  font-weight: 500;
+}
+
+.nav-menu-desc {
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+
+/* ---------- Pages outil (agrandir / gomme / détourage) ---------- */
+
+.canvas-tool {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* --- Écran d'import --- */
+
+/* `height: 100%` ne couvrait qu'environ 400px sur les 674 disponibles : le
+   parent `.canvas` porte un `padding-bottom: 250px` pensé pour la galerie
+   (laisser de la place à la barre de composition en survol), et un
+   pourcentage de hauteur en hérite même quand `.canvas-tool` remet son
+   propre padding à 0. Un positionnement absolu ignore ce calcul et couvre
+   toujours exactement la zone dispo — utile ici puisque c'est là-dessus que
+   le glisser-déposer écoute désormais. */
+.tool-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 40px 20px;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition: outline-color var(--t-fast), background var(--t-fast);
+}
+
+/* Le dépôt écoute sur toute cette zone (voir page.js), pas seulement
+   l'encart en pointillés : ce repère confirme que la page entière réagit. */
+.tool-empty.drag-over {
+  outline-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.tool-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(92vw, 520px);
+  padding: 54px 40px;
+  border-radius: var(--r-xl);
+  border: 1.5px dashed var(--border-strong);
+  background: rgba(255, 255, 255, 0.015);
+  text-align: center;
+  transition: border-color var(--t-fast), background var(--t-fast), transform var(--t) var(--ease-spring);
+}
+
+.tool-drop.over {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.tool-drop-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 6px;
+  border-radius: var(--r-lg);
+  background: var(--tint-1);
+  border: 1px solid var(--border);
+  color: var(--accent);
+}
+
+.tool-drop-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.tool-drop h2 {
+  font-size: var(--fs-4xl);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.tool-drop p {
+  max-width: 340px;
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  color: var(--text-faint);
+}
+
+.tool-import {
+  margin-top: 12px;
+  min-width: 200px;
+}
+
+/* --- Éditeur --- */
+
+.tool-edit {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  height: 100%;
+  min-height: 0;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition: outline-color var(--t-fast);
+}
+
+/* Le dépôt de fichiers reste actif après le premier ajout — sans ce repère
+   visuel, glisser un second lot par-dessus la liste ne se distinguait pas
+   d'un simple survol. */
+.tool-edit.over {
+  outline-color: var(--accent);
+}
+
+.tool-stage {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  min-height: 0;
+  overflow: auto;
+  background:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.02) 25%, transparent 25%) 0 0 / 22px 22px,
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.02) 25%, transparent 25%) 0 11px / 22px 22px;
+}
+
+.tool-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: 76vh;
+  border-radius: var(--r-md);
+}
+
+.tool-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.tool-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+}
+
+.tool-panel-head .acc-btn {
+  flex: 0 0 auto;
+  font-size: var(--fs-sm);
+  padding: 6px 10px;
+}
+
+.tool-label {
+  margin-top: 6px;
+}
+
+.tool-note {
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.tool-factors {
+  display: flex;
+  gap: 8px;
+}
+
+.tool-factor {
+  flex: 1;
+  padding: 10px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--t-fast);
+}
+
+.tool-factor:hover {
+  color: var(--text);
+}
+
+.tool-factor.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Le bouton d'action est collé en bas du panneau. `flex: 0 0 auto` sinon il
+   s'étire sur toute la hauteur restante du conteneur flex. */
+.tool-run {
+  flex: 0 0 auto;
+  margin-top: auto;
+  padding: 13px;
+  font-size: var(--fs-lg);
+}
+
+/* Même raison pour les autres contrôles du panneau */
+.tool-panel > .acc-btn,
+.tool-panel > .text-input,
+.tool-panel > .tool-factors {
+  flex: 0 0 auto;
+}
+
+/* Dans la page outil, le masque doit se caler sur l'image affichée */
+.tool-stage .eraser-wrap {
+  max-height: 76vh;
+}
+
+.tool-stage .eraser-wrap img {
+  max-height: 76vh;
+}
+
+.tool-stage .eraser-mask {
+  max-height: none;
+}
+
+@media (max-width: 900px) {
+  .tool-edit {
+    grid-template-columns: 1fr;
+  }
+  .tool-panel {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* Avancement du détourage local (téléchargement du modèle + traitement) */
+.tool-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.tool-progress-label {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+/* Le bouton de téléchargement est un lien : il faut le remettre en forme */
+a.tool-run {
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+
+/* ---------- Convertisseur WebP ---------- */
+
+.webp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.webp-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.webp-row img {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: var(--r-sm);
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+.webp-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.webp-name {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.webp-meta {
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Le gain de poids est l'information clé : on la met en avant */
+.webp-gain {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.webp-gain.bad {
+  background: var(--danger-dim);
+  color: var(--danger-soft);
+}
+
+.webp-dl {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  transition: all var(--t-fast);
+}
+
+.webp-dl:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.webp-total {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.webp-total strong {
+  font-size: var(--fs-3xl);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.webp-total strong.bad {
+  color: var(--danger-soft);
+}
+
+
+/* ===========================================================================
+   SURFACES FLOTTANTES — traitement commun
+   ---------------------------------------------------------------------------
+   Les huit panneaux qui se détachent du fond (menus, popovers, barres) étaient
+   réglés chacun dans son coin : quatre ombres différentes écrites en dur, deux
+   surfaces floutées et six opaques, aucun liseré. Le même geste — « une
+   surface s'ouvre par-dessus » — ne se lisait donc pas pareil d'un endroit à
+   l'autre. Ce bloc arrive après leurs déclarations pour les reprendre
+   ensemble ; il ne touche ni aux dimensions ni au positionnement, qui restent
+   propres à chaque panneau.
+   =========================================================================== */
+
+/* Altitude 1 : menus contextuels, courts, attachés à leur déclencheur. */
+.m-menu,
+.nav-menu,
+.pop-panel,
+.sel-folder-menu {
+  box-shadow: var(--hairline), var(--e-float-1);
+}
+
+/* Altitude 2 : panneaux persistants qui structurent l'écran. */
+.account-menu,
+.composer,
+.lb-panel,
+.selection-bar {
+  box-shadow: var(--hairline), var(--e-float-2);
+}
+
+/* Le cadre d'accueil d'un fichier déposé garde la même base d'ombre et se
+   contente d'ajouter l'anneau : sinon le composer changeait d'altitude en
+   même temps qu'il changeait d'état. */
+.composer.drag-over {
+  box-shadow: var(--hairline), var(--e-float-2), 0 0 0 3px var(--accent-dim);
+}
+
+/* Les deux menus les plus petits étaient en --r-md quand les trois autres
+   étaient en --r-lg. Un seul rayon pour tous les déroulants : c'est ce qui
+   les fait reconnaître comme une même famille avant même de les lire. */
+.m-menu,
+.sel-folder-menu {
+  border-radius: var(--r-lg);
+}
+
+/* Un menu qui défile ne doit pas entraîner la page derrière lui une fois
+   arrivé en bout de course. Seul le menu compte le prévoyait. */
+.pop-panel,
+.sel-folder-menu,
+.lb-panel,
+.m-menu-sub {
+  overscroll-behavior: contain;
+}
+
+/* --- Verre dépoli ---
+   Réservé aux surfaces posées sur la galerie : y voir les images transparaître
+   dit « je suis au-dessus » plus directement qu'une ombre. Exclus : .lb-panel,
+   dont l'arrière-plan est un noir uni déjà flouté par la visionneuse — le coût
+   GPU y serait payé pour rien.
+   Sous @supports parce qu'un fond translucide SANS flou derrière est sale :
+   les moteurs qui ne savent pas flouter gardent l'opaque. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .account-menu,
+  .nav-menu,
+  .pop-panel,
+  .sel-folder-menu,
+  .selection-bar {
+    background-color: var(--raised-glass);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+
+  /* Le menu « … » s'ouvre par-dessus une carte déjà survolée : un cran plus
+     clair, sinon il se confond avec l'image assombrie qui est dessous. */
+  .m-menu {
+    background-color: var(--raised-2-glass);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+
+  /* Le composer garde son opacité plus élevée : c'est la zone de saisie
+     principale, elle reste affichée en permanence, et du texte en cours de
+     frappe sur une galerie chargée demande un fond plus franc qu'un menu qu'on
+     ouvre trois secondes. Seule la saturation est alignée. */
+  .composer {
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+}
+
+/* Décalage de l'icône : 2 px vers l'intérieur, dans le sens du trait qui vient
+   d'apparaître. Le mouvement porte sur le transform et non sur le padding,
+   pour ne pas relayouter le libellé à chaque survol. */
+.acc-row > svg:first-child,
+.m-menu button > svg:first-child,
+.sel-folder-menu > button > svg:first-child,
+.nav-menu-item > .nav-menu-icon {
+  transition:
+    color var(--t-fast) var(--ease),
+    opacity var(--t-fast) var(--ease),
+    transform var(--t) var(--ease-out);
+}
+
+.acc-row:hover > svg:first-child,
+.m-menu button:hover > svg:first-child,
+.sel-folder-menu > button:hover > svg:first-child,
+.nav-menu-item:hover > .nav-menu-icon {
+  transform: translateX(2px);
+}
+
+/* Les icônes des menus sont en --text-dim au repos : au survol elles montent
+   au même niveau que le libellé, ce qui rend la ligne franchement « allumée »
+   plutôt que juste teintée. */
+.m-menu button:hover > svg:first-child,
+.sel-folder-menu > button:hover > svg:first-child {
+  color: var(--text);
+}
+
+.m-menu button.danger:hover > svg:first-child {
+  color: var(--danger-soft);
+}
+
+/* La pastille d'icône du menu Image gagne le liseré d'accent quand la ligne
+   est visée : c'est le seul menu où l'icône est encadrée, autant s'en servir. */
+.nav-menu-item:hover > .nav-menu-icon,
+.nav-menu-item.active > .nav-menu-icon {
+  border-color: var(--accent-glow);
+  background: var(--accent-dim);
+}
+
+/* --- Séparateurs ---
+   Un trait plein bord à bord coupe le menu en deux blocs qui ne se parlent
+   plus. En dégradant les extrémités on garde l'indication de groupe tout en
+   laissant le panneau respirer ; l'opacité centrale est relevée pour
+   compenser la perte de présence. */
+.m-menu-sep {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--border-strong) 14%,
+    var(--border-strong) 86%,
+    transparent
+  );
+}
+
+/* Même traitement pour les séparations du menu compte, qui est le plus dense.
+   `border-image` se pose par-dessus le `border-top` déjà déclaré : si le
+   moteur ne le suit pas, le trait uni d'origine reste affiché. */
+.acc-group {
+  border-image: linear-gradient(
+      90deg,
+      transparent,
+      var(--border-strong) 14%,
+      var(--border-strong) 86%,
+      transparent
+    )
+    1;
+}
+
+/* ---------------------------------------------------------------------------
+   Actions au survol d'une carte
+   Ces pastilles sont posées sur des images imprévisibles : sur une photo
+   claire, un fond translucide sans contour disparaît. Un anneau interne d'un
+   pixel leur redonne une arête, l'ombre portée les décolle de l'image.
+   --------------------------------------------------------------------------- */
+
+.m-rail-btn {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 2px 8px rgba(0, 0, 0, 0.45);
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease),
+    transform var(--t) var(--ease-spring);
+}
+
+.m-rail-btn:hover {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+/* La coche de sélection apparaissait en fondu seul, à sa taille définitive :
+   on ne voyait pas qu'elle venait d'arriver. Une échelle de départ légère
+   suffit à la rattacher au survol qui l'a fait naître. */
+.m-select {
+  transform: scale(0.82);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+
+.m-card:hover .m-select,
+.m-card.selected .m-select {
+  transform: none;
+}
+
+.m-card.selected .m-select {
+  box-shadow:
+    0 0 0 3px var(--accent-dim),
+    0 1px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* --- Infobulles du rail ---
+   Elles surgissaient d'un bloc, sans lien visuel avec leur bouton, et
+   clignotaient dès qu'on longeait le rail pour atteindre le bouton du bas.
+   Trois correctifs : un délai à l'ouverture (aucun à la fermeture, sinon
+   l'infobulle traîne derrière le curseur), un glissement depuis le bouton
+   d'origine — le transform figurait déjà dans la transition mais aucune valeur
+   ne changeait, donc rien ne bougeait — et une flèche qui désigne la source. */
+.m-rail-btn[data-tip]::after {
+  transform: translateY(-50%) translateX(5px);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--e-float-1);
+  transition:
+    opacity var(--t-fast) var(--ease),
+    transform var(--t) var(--ease-out);
+  transition-delay: 0s;
+}
+
+/* Flèche : carré tourné à 45°, deux arêtes visibles, le reste passe sous la
+   bulle qui est peinte après lui. */
+.m-rail-btn[data-tip]::before {
+  content: "";
+  position: absolute;
+  right: calc(100% + 5px);
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  background: var(--raised-2);
+  border-top: 1px solid var(--border-strong);
+  border-right: 1px solid var(--border-strong);
+  transform: translateY(-50%) translateX(5px) rotate(45deg);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--t-fast) var(--ease),
+    transform var(--t) var(--ease-out);
+  transition-delay: 0s;
+}
+
+.m-rail-btn[data-tip]:hover::after {
+  opacity: 1;
+  transform: translateY(-50%);
+  /* Le délai ne vaut qu'à l'ouverture : posé ici, il disparaît au retrait. */
+  transition-delay: 0.4s;
+}
+
+.m-rail-btn[data-tip]:hover::before {
+  opacity: 1;
+  transform: translateY(-50%) rotate(45deg);
+  transition-delay: 0.4s;
+}
+
+/* Au clavier, l'infobulle est la seule façon de savoir ce que fait le bouton :
+   pas de délai, on l'affiche dès la prise de focus. */
+.m-rail-btn[data-tip]:focus-visible::after {
+  opacity: 1;
+  transform: translateY(-50%);
+}
+
+.m-rail-btn[data-tip]:focus-visible::before {
+  opacity: 1;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+
+/* ---------- Mouvement réduit ---------- */
+
+/* Réglage système « limiter les animations » : on neutralise déplacements et
+   mises à l'échelle, mais on garde les fondus, qui ne déclenchent pas de
+   trouble vestibulaire et restent utiles pour situer un panneau qui s'ouvre. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .m-card:hover {
+    transform: none;
+  }
+
+  /* Même principe pour les surfaces flottantes : les repères de survol et les
+     infobulles gardent leur fondu, mais on supprime les états de départ
+     décalés ou mis à l'échelle — sans transition pour les résorber, ils ne
+     produiraient qu'un saut. */
+  .m-select {
+    transform: none;
+  }
+
+  .acc-row:hover > svg:first-child,
+  .m-menu button:hover > svg:first-child,
+  .sel-folder-menu > button:hover > svg:first-child,
+  .nav-menu-item:hover > .nav-menu-icon {
+    transform: none;
+  }
+
+  .m-rail-btn[data-tip]::after {
+    transform: translateY(-50%);
+  }
+
+  .m-rail-btn[data-tip]::before {
+    transform: translateY(-50%) rotate(45deg);
+  }
+}
+
+
+/* Avertissement d'installation dans le menu compte (archivage inactif) */
+.acc-notice {
+  padding: 9px 11px;
+  background: var(--danger-dim);
+  border: 1px solid rgba(255, 92, 92, 0.22);
+  border-radius: var(--r-sm);
+  color: var(--danger-soft);
+  font-size: var(--fs-md);
+  line-height: 1.5;
+}
+
+
+/* ---------- Compléments d'intégration ---------- */
+
+/* Le menu de carte s'ouvre à gauche par défaut ; sur la première colonne il
+   sortait de l'écran. `placeCardMenu` mesure à l'ouverture et pose cette
+   classe, qui le renvoie de l'autre côté du bouton. */
+.m-menu-flip {
+  right: auto;
+  left: calc(100% + 9px);
+  transform-origin: top left;
+}
+
+/* Réservé aux lecteurs d'écran : retiré du flux visuel sans être retiré de
+   l'arbre d'accessibilité (`display: none` le masquerait aussi aux lecteurs).
+   Remplace le style en ligne utilisé faute de cette classe. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Suppression groupée armée : le libellé changeait seul, ce qui se remarque
+   mal sur une action irréversible. La couleur porte l'avertissement. */
+.selection-btn.armed {
+  background: var(--danger-dim);
+  /* `.selection-btn` est en `border: none` : un `border-color` seul ne rendait
+     rien. On pose l'anneau en ombre interne, qui n'a pas besoin de bordure
+     déclarée et ne décale pas le bouton d'un pixel. */
+  box-shadow: inset 0 0 0 1px rgba(255, 92, 92, 0.45);
+  color: var(--danger-soft);
+}
+
+.selection-btn.armed:hover {
+  background: rgba(255, 92, 92, 0.22);
+}
+
+/* Flèches de navigation de la visionneuse. L'agent n'avait livré que le
+   clavier : sans repère visuel, personne ne devine que ← → fonctionnent. */
+.lb-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-pill);
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  color: var(--text);
+  opacity: 0;
+  transition:
+    opacity var(--t) var(--ease),
+    background var(--t-fast) var(--ease),
+    transform var(--t) var(--ease-spring);
+}
+
+.lb-stage:hover .lb-nav,
+.lb-nav:focus-visible {
+  opacity: 1;
+}
+
+.lb-nav:hover {
+  background: var(--glass-hover);
+}
+
+.lb-nav-prev { left: 16px; }
+.lb-nav-next { right: 16px; }
+
+/* Sur écran tactile il n'y a pas de survol : les flèches restent visibles. */
+@media (hover: none) {
+  .lb-nav { opacity: 1; }
+}
+
+/* ---------- Section en construction ---------- */
+
+/* Pastille sur l'onglet : elle doit se voir sans déséquilibrer la navbar, d'où
+   le cadenas plutôt qu'un mot. */
+.nav-wip {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  color: var(--text-faint);
+  vertical-align: -1px;
+}
+
+.nav-link.active .nav-wip {
+  color: var(--accent);
+}
+
+.wip-gate {
+  max-width: 420px;
+  margin: 14vh auto 0;
+  padding: 0 20px;
+  text-align: center;
+}
+
+.wip-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 18px;
+  padding: 5px 11px;
+  border-radius: var(--r-pill);
+  background: var(--accent-dim);
+  border: 1px solid rgba(211, 249, 72, 0.25);
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.wip-gate h2 {
+  font-size: var(--fs-3xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 8px;
+}
+
+.wip-gate p {
+  color: var(--text-dim);
+  font-size: var(--fs-md);
+  margin-bottom: 22px;
+}
+
+.wip-form {
+  display: flex;
+  gap: 8px;
+}
+
+/* Le champ ne prend pas toute la largeur : un code court dans un champ large
+   donne l'impression qu'on attend une phrase. */
+.wip-form .auth-input {
+  flex: 1;
+  text-align: center;
+  letter-spacing: 0.3em;
+  font-size: var(--fs-xl);
+}
+
+.wip-form .auth-submit {
+  width: auto;
+  padding: 0 22px;
+  margin: 0;
+}
+
+/* Échecs de conversion : ils passaient inaperçus, l'utilisateur croyait à un
+   outil cassé. Le bloc reste discret mais lisible. */
+.webp-errors {
+  margin-bottom: 12px;
+  padding: 11px 13px;
+  border-radius: var(--r-md);
+  background: var(--danger-dim);
+  border: 1px solid rgba(255, 92, 92, 0.28);
+  color: var(--danger-soft);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.webp-errors strong {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: 600;
+}
+
+.webp-errors span {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* Écran de chantier : rappel du compte connecté. Discret, mais c'est
+   l'information qui débloque le propriétaire quand le code est refusé. */
+.wip-who {
+  margin-top: -4px;
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+
+.wip-who strong {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+/* ---------- Section Workflows (éditeur de chaînes à nœuds) ---------- */
+
+.canvas-workflows {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* `height: 100%` ne se résolvait pas de façon fiable jusqu'à `.canvas`
+   (chaîne de hauteurs en pourcentage cassée par un ancêtre en hauteur
+   « auto » quelque part au-dessus) — même parade déjà utilisée par
+   `.empty-state` : position absolue calée sur `.canvas`, qui est déjà
+   `position: relative`. */
+.wf-shell {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.wf-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--surface);
+  flex-wrap: wrap;
+}
+
+.wf-name-input {
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  min-width: 120px;
+  max-width: 240px;
+}
+
+.wf-name-input:focus {
+  outline: none;
+}
+
+.wf-toolbar-palette {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wf-add-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--tint-1);
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: grab;
+}
+
+.wf-add-btn:active {
+  cursor: grabbing;
+}
+
+.wf-add-btn:hover {
+  background: var(--tint-2);
+  color: var(--text);
+}
+
+.wf-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.wf-toolbar-btn {
+  padding: 8px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-strong);
+  background: var(--tint-1);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wf-toolbar-btn:hover {
+  background: var(--tint-2);
+}
+
+.wf-toolbar-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wf-toolbar-btn.primary {
+  background: var(--accent);
+  color: #05130c;
+  border-color: transparent;
+  transition: background 0.15s;
+}
+
+@keyframes wf-saved-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(211, 249, 72, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgba(211, 249, 72, 0);
+  }
+}
+
+.wf-toolbar-btn.wf-saved {
+  animation: wf-saved-pulse 0.6s ease-out;
+}
+
+.wf-run-btn:disabled {
+  border-style: dashed;
+}
+
+.wf-lib-wrap {
+  position: relative;
+}
+
+.wf-lib-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 220px;
+  max-height: 320px;
+  overflow-y: auto;
+  background: linear-gradient(180deg, var(--surface-4), var(--surface));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  padding: 6px;
+  box-shadow: var(--e-2);
+  z-index: 20;
+}
+
+.wf-lib-empty {
+  padding: 10px 12px;
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+}
+
+.wf-lib-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wf-lib-name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+
+.wf-lib-name:hover {
+  background: var(--tint-1);
+}
+
+.wf-lib-name-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wf-lib-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-2xs);
+  color: var(--text-faint);
+}
+
+.wf-lib-dots {
+  display: flex;
+  gap: 3px;
+}
+
+.wf-lib-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+}
+
+.wf-lib-del {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-md);
+  border: none;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.wf-lib-del:hover {
+  background: var(--tint-1);
+  color: var(--text);
+}
+
+.wf-notice {
+  padding: 8px 20px;
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.wf-canvas-wrap {
+  flex: 1;
+  min-height: 0;
+  /* Variables React Flow (préfixe --xy-*) recolorées pour coller à la palette
+     Planche plutôt que son thème sombre par défaut (bleu-gris générique). */
+  --xy-background-color: var(--bg, #0a0a0a);
+  --xy-background-pattern-dots-color: var(--tint-2);
+  --xy-edge-stroke: var(--text-faint);
+  --xy-edge-stroke-selected: var(--accent);
+  --xy-controls-button-background-color: var(--surface-4);
+  --xy-controls-button-color: var(--text-dim);
+  --xy-controls-button-border-color: var(--border-strong);
+}
+
+/* Le wrapper de nœud React Flow n'a plus besoin de son propre cadre : notre
+   `.wf-node` fournit déjà fond, bordure et coins arrondis. */
+.wf-canvas-wrap .react-flow__node {
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: 0;
+  width: auto;
+}
+
+/* Le contenu posé par EdgeLabelRenderer (le « + » au milieu d'une arête, voir
+   AddOnEdge) vit dans un conteneur à part, sous les nœuds par défaut : un
+   nœud proche recouvrait le panneau « Insérer » qui s'ouvre juste en
+   dessous. On le passe au-dessus de tout le reste du canvas. */
+.wf-canvas-wrap .react-flow__edgelabel-renderer {
+  z-index: 1000;
+}
+
+.wf-canvas-wrap .react-flow__controls {
+  border-radius: var(--r-md);
+  overflow: hidden;
+  box-shadow: var(--e-1, none);
+}
+
+.wf-canvas-wrap .react-flow__controls-button {
+  border: none;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+@keyframes wf-node-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.wf-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 260px;
+  padding: 12px;
+  background: linear-gradient(180deg, var(--surface-4), var(--surface));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--e-1, none);
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+  animation: wf-node-in 0.16s ease-out;
+}
+
+.wf-node:hover {
+  border-color: var(--tint-2);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  transform: translateY(-1px);
+}
+
+.wf-node.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px rgba(211, 249, 72, 0.35), 0 10px 28px rgba(211, 249, 72, 0.12);
+}
+
+.wf-node-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.wf-node-icon {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-md);
+  color: rgba(0, 0, 0, 0.72);
+}
+
+.wf-node-icon svg {
+  display: block;
+}
+
+.wf-node-icon-sm {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+}
+
+.wf-node-icon-sm svg {
+  width: 13px;
+  height: 13px;
+}
+
+.wf-node-titles {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-top: 2px;
+}
+
+.wf-node-title {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.wf-node-subtitle {
+  font-size: var(--fs-2xs);
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wf-node-del {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.wf-node-del:hover {
+  background: var(--tint-1);
+  color: var(--text);
+}
+
+.wf-node-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wf-node-textarea {
+  width: 100%;
+  resize: vertical;
+  background: var(--tint-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  padding: 8px 10px;
+  font-family: inherit;
+}
+
+.wf-node-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.wf-node-csv-btn {
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: var(--r-md);
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-faint);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+
+.wf-node-csv-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.wf-node-hint {
+  font-size: var(--fs-2xs);
+  color: var(--text-faint);
+}
+
+.wf-node-newfolder {
+  padding: 4px 8px 6px;
+}
+
+.wf-node-newfolder-input {
+  width: 100%;
+  background: var(--tint-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  padding: 7px 9px;
+}
+
+.wf-node-newfolder-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.wf-handle {
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  transition: transform 0.12s ease;
+}
+
+/* React Flow centre chaque poignée avec son propre `transform: translate(…)`
+   selon le côté (voir .react-flow__handle-left/right/top/bottom dans sa
+   feuille de style) — un `transform: scale()` tout court l'aurait remplacé
+   et décentré la poignée au survol. On compose donc la même translation
+   avec le zoom, par côté. */
+.wf-handle.react-flow__handle-left:hover {
+  transform: translate(-50%, -50%) scale(1.4);
+}
+
+.wf-handle.react-flow__handle-right:hover {
+  transform: translate(50%, -50%) scale(1.4);
+}
+
+.wf-handle.react-flow__handle-top:hover {
+  transform: translate(-50%, -50%) scale(1.4);
+}
+
+.wf-handle.react-flow__handle-bottom:hover {
+  transform: translate(-50%, 50%) scale(1.4);
+}
+
+/* Bouton « + » à la sortie libre d'un nœud — collé à son bord droit, à mi-
+   hauteur, dans le prolongement visuel de la poignée de sortie. Raccourci
+   n8n pour enchaîner sans revenir à la palette du haut. */
+.wf-add-next {
+  position: absolute;
+  top: 50%;
+  right: -34px;
+  transform: translateY(-50%);
+  z-index: 5;
+  /* Caché tant qu'on ne s'approche pas du bloc — révélé au survol de toute
+     la carte (pas juste du bouton, sinon impossible à atteindre) et gardé
+     visible tant que son propre menu est ouvert (focus-within survit au
+     déplacement du curseur vers le menu). */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.wf-node:hover .wf-add-next,
+.wf-node:focus-within .wf-add-next {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.wf-add-next-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-4);
+  color: var(--text-faint);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.wf-add-next-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.wf-add-next-panel {
+  position: absolute;
+  top: 50%;
+  bottom: auto;
+  left: calc(100% + 8px);
+  transform: translateY(-50%);
+  width: 200px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.wf-add-next-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Bouton « + » posé au milieu d'une arête (voir AddOnEdge) : contrairement à
+   celui d'un nœud, il n'a pas de côté fixe (l'arête peut être n'importe où
+   sur le canvas) — le panneau s'ouvre donc en dessous, centré, plutôt qu'à
+   droite. */
+.wf-edge-add {
+  position: relative;
+}
+
+.wf-edge-add-panel {
+  top: calc(100% + 8px);
+  left: 50%;
+  bottom: auto;
+  transform: translateX(-50%);
+}
+
+/* ---------- Nœud Image de référence ---------- */
+
+.wf-node-file-input {
+  display: none;
+}
+
+.wf-ref-upload {
+  width: 100%;
+  padding: 22px 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--tint-1);
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wf-ref-upload:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.wf-ref-thumb {
+  position: relative;
+  width: 100%;
+  height: 120px;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  padding: 0;
+  cursor: pointer;
+}
+
+.wf-ref-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.wf-ref-thumb-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.wf-ref-thumb:hover .wf-ref-thumb-overlay {
+  opacity: 1;
+}
+
+.wf-ref-drop.wf-ref-drop-active .wf-ref-upload,
+.wf-ref-drop.wf-ref-drop-active .wf-ref-thumb {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(211, 249, 72, 0.25);
+}
+
+.wf-node-error {
+  font-size: var(--fs-2xs);
+  color: #f87171;
+}
+
+/* ---------- Nœud Condition ---------- */
+
+.wf-cond-branches {
+  position: relative;
+  height: 34px;
+}
+
+.wf-cond-branch-label {
+  position: absolute;
+  right: 4px;
+  font-size: var(--fs-2xs);
+  color: var(--text-faint);
+}
+
+.wf-cond-then {
+  top: 2px;
+}
+
+.wf-cond-else {
+  top: 20px;
+}
+
+/* ---------- Nœud Fusion ---------- */
+
+.wf-merge-label {
+  position: absolute;
+  left: 14px;
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  color: var(--text-faint);
+  z-index: 2;
+}
+
+.wf-merge-a {
+  top: 36%;
+}
+
+.wf-merge-b {
+  top: 60%;
+}
+
+/* ---------- Variations (nœuds de génération) ---------- */
+
+.wf-variations {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--tint-1);
+}
+
+.wf-variations-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.wf-variations-btn:hover:not(:disabled) {
+  background: var(--tint-2);
+  color: var(--text);
+}
+
+.wf-variations-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.wf-variations-count {
+  font-size: var(--fs-2xs);
+  color: var(--text-faint);
+  min-width: 16px;
+  text-align: center;
+}
+
+/* ---------- Variables du batch ---------- */
+
+.wf-vars-panel {
+  width: 260px;
+  padding: 8px;
+}
+
+.wf-var-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.wf-var-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--tint-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  padding: 6px 8px;
+}
+
+.wf-var-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.wf-var-add {
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px;
+  border-radius: var(--r-md);
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.wf-var-add:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+/* ---------- Estimation de coût ---------- */
+
+.wf-cost-chip {
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--tint-1);
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---------- Panneau d'exécution (run en cours / historique) ---------- */
+
+.wf-run-error {
+  color: #f87171;
+}
+
+.wf-run-panel {
+  max-height: 280px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+
+.wf-run-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-dim);
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+
+.wf-run-panel-close {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.wf-run-panel-close:hover {
+  background: var(--tint-1);
+  color: var(--text);
+}
+
+.wf-run-progress-text {
+  flex-shrink: 0;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  color: var(--text-faint);
+}
+
+.wf-run-progress-bar {
+  height: 3px;
+  margin: 0 20px 8px;
+  background: var(--tint-1);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.wf-run-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+
+.wf-run-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 20px 12px;
+}
+
+.wf-run-row {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--tint-1);
+}
+
+.wf-run-row-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wf-run-row-value {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wf-run-row-status {
+  flex-shrink: 0;
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  color: var(--text-faint);
+}
+
+.wf-run-row-done {
+  color: var(--accent);
+}
+
+.wf-run-row-failed {
+  color: #f87171;
+}
+
+.wf-run-retry {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--tint-1);
+  color: var(--text);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wf-run-retry:hover {
+  background: var(--tint-2);
+}
+
+.wf-run-thumbs {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.wf-run-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  display: block;
+}
+
+.wf-run-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.wf-run-row-variant {
+  color: var(--text-faint);
+  font-weight: 500;
+}
+
+.wf-run-thumb-wrap {
+  position: relative;
+}
+
+.wf-run-thumb-tools {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.wf-run-thumb-wrap:hover .wf-run-thumb-tools {
+  opacity: 1;
+}
+
+.wf-run-thumb-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(0, 0, 0, 0.65);
+  color: var(--text-faint);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.wf-run-thumb-btn:hover {
+  color: var(--text);
+}
+
+.wf-run-thumb-btn.active {
+  color: #f87171;
+}
+
+/* ---------- Badge d'état par nœud pendant un run ---------- */
+
+.wf-node-status {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.wf-node-status-success {
+  color: var(--accent);
+  background: rgba(211, 249, 72, 0.15);
+}
+
+.wf-node-status-fail {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.15);
+  cursor: help;
+}
+
+.wf-node-status-running {
+  border: 2px solid var(--tint-2);
+  border-top-color: var(--accent);
+  animation: wf-node-status-spin 0.7s linear infinite;
+}
+
+@keyframes wf-node-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Nœud Note (post-it) ---------- */
+
+.wf-node-note {
+  background: linear-gradient(180deg, #fef9c3, #fde68a);
+  border-color: #eab308;
+}
+
+.wf-node-note.selected {
+  border-color: #eab308;
+  box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.4), 0 10px 28px rgba(234, 179, 8, 0.15);
+}
+
+.wf-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wf-note-label {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.wf-node-note .wf-node-del {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.wf-node-note .wf-node-del:hover {
+  background: rgba(0, 0, 0, 0.08);
+  color: rgba(0, 0, 0, 0.75);
+}
+
+.wf-note-textarea {
+  width: 100%;
+  resize: vertical;
+  background: rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: var(--r-md);
+  color: rgba(0, 0, 0, 0.8);
+  font-size: var(--fs-sm);
+  padding: 8px 10px;
+  font-family: inherit;
+}
+
+.wf-note-textarea::placeholder {
+  color: rgba(0, 0, 0, 0.35);
+}
+
+.wf-note-textarea:focus {
+  outline: none;
+  border-color: rgba(0, 0, 0, 0.3);
+}
+
+/* ---------- Favoris de prompts ---------- */
+
+.wf-node-textarea-wrap {
+  position: relative;
+}
+
+.wf-node-textarea-tools {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+/* Le bouton favoris n'a qu'une icône : pas besoin de la taille/du chevron
+   d'une pill de barre d'outils classique — un petit rond posé sur le coin
+   du textarea. */
+.wf-node-textarea-tools .c-pill {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--tint-2);
+}
+
+.wf-node-textarea-tools .c-pill-caret {
+  display: none;
+}
+
+.wf-fav-star {
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.wf-fav-add {
+  width: calc(100% - 16px);
+  margin: 4px 8px 6px;
+  padding: 7px 9px;
+  border-radius: var(--r-md);
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.wf-fav-add:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.wf-fav-add:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.wf-fav-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.wf-fav-row .pop-option {
+  flex: 1;
+  min-width: 0;
+}
+
+.wf-fav-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  text-align: left;
+}
